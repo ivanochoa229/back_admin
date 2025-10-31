@@ -23,7 +23,7 @@ export class AuthService {
       .where('LOWER(employee.correo_electronico) = LOWER(:email)', { email })
       .getOne();
 
-    if (!employee || !employee.active || !employee.passwordHash) {
+    if (!employee || !employee.passwordHash) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 

@@ -1,6 +1,5 @@
 import {
   Column,
-  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
@@ -30,14 +29,8 @@ export class Employee {
   @Column({ name: 'telefono', type: 'varchar', length: 30, nullable: true })
   phone?: string;
 
-  @Column({ name: 'password_hash', type: 'varchar', length: 120, nullable: true, select: false })
+  @Column({ name: 'password', type: 'varchar', length: 120, nullable: true, select: false })
   passwordHash?: string;
-
-  @Column({ name: 'activo', type: 'boolean', default: true })
-  active: boolean;
-
-  @CreateDateColumn({ name: 'creado_en', type: 'timestamp', nullable: true })
-  createdAt?: Date;
 
   @ManyToOne(() => Role, (role) => role.employees, { eager: true })
   @JoinColumn({ name: 'id_rol' })

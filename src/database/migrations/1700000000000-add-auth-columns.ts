@@ -8,9 +8,8 @@ export class AddAuthColumns1700000000000 implements MigrationInterface {
       ALTER TABLE empleado
         ADD COLUMN IF NOT EXISTS correo_electronico VARCHAR(120),
         ADD COLUMN IF NOT EXISTS telefono VARCHAR(30),
-        ADD COLUMN IF NOT EXISTS password_hash VARCHAR(120),
-        ADD COLUMN IF NOT EXISTS activo BOOLEAN DEFAULT TRUE,
-        ADD COLUMN IF NOT EXISTS creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+        ADD COLUMN IF NOT EXISTS password VARCHAR(120),
+        ADD COLUMN IF NOT EXISTS activo BOOLEAN DEFAULT TRUE;
     `);
     await queryRunner.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_empleado_correo ON empleado (correo_electronico);`);
     await queryRunner.query(`

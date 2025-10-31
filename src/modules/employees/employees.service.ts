@@ -37,8 +37,7 @@ export class EmployeesService {
       email: dto.email.toLowerCase(),
       phone: dto.phone,
       passwordHash,
-      role: collaboratorRole,
-      active: true
+      role: collaboratorRole
     });
 
     return this.employeesRepository.save(collaborator);
@@ -48,14 +47,13 @@ export class EmployeesService {
     return this.employeesRepository.find({
       where: {
         role: { name: 'COLABORADOR' },
-        active: true
       },
       order: { firstName: 'ASC', lastName: 'ASC' }
     });
   }
 
   async findById(id: string): Promise<Employee> {
-    const employee = await this.employeesRepository.findOne({ where: { id, active: true } });
+    const employee = await this.employeesRepository.findOne({ where: { id } });
     if (!employee) {
       throw new NotFoundException('Empleado no encontrado');
     }
