@@ -46,6 +46,11 @@ export class ProjectsController {
     return this.projectsService.getTaskStates();
   }
 
+  @Get('catalog/resources')
+  getResources() {
+    return this.projectsService.getResources();
+  }
+
   @Get(':id')
   findProject(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.projectsService.findProjectDetail(id, user);

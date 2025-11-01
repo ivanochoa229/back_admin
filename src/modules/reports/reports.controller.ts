@@ -15,6 +15,11 @@ export class ReportsController {
     return this.reportsService.getCollaboratorsWithMultipleTasks();
   }
 
+  @Get('collaborators/over-assignment')
+  getOverAssignedCollaborators() {
+    return this.reportsService.getOverAssignedCollaborators();
+  }
+
   @Get('projects/delayed')
   getDelayedProjects() {
     return this.reportsService.getDelayedProjects();

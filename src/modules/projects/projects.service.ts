@@ -18,6 +18,41 @@ import { TaskProjectResource } from '../../database/entities/task-project-resour
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
 import { TaskEvolution } from '../../database/entities/task-evolution.entity';
 
+type AllowedRole = AuthenticatedUser['roleName'];
+
+const normalizeStateName = (value: string) =>
+  value
+    ?.normalize('NFD')
+    .replace(/[^\w\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+
+const TASK_STATE_TRANSITIONS: Record<
+  string,
+  Record<
+    string,
+    {
+      allowedRoles: AllowedRole[];
+      requiresAssignment?: boolean;
+    }
+  >
+> = {
+  CREADA: {
+    PENDIENTE: { allowedRoles: ['COLABORADOR'], requiresAssignment: true }
+  },
+  PENDIENTE: {
+    'EN CURSO': { allowedRoles: ['COLABORADOR'], requiresAssignment: true }
+  },
+  'EN CURSO': {
+    'EN REVISION': { allowedRoles: ['COLABORADOR'], requiresAssignment: true }
+  },
+  'EN REVISION': {
+    'EN CURSO': { allowedRoles: ['GESTOR'] },
+    COMPLETADA: { allowedRoles: ['GESTOR'] }
+  }
+};
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -341,7 +376,10 @@ export class ProjectsService {
   ) {
     await this.ensureProjectAccess(projectId, user);
 
-    const task = await this.tasksRepository.findOne({ where: { id: taskId } });
+    const task = await this.tasksRepository.findOne({
+      where: { id: taskId },
+      relations: ['state']
+    });
     if (!task) {
       throw new NotFoundException('Tarea no encontrada');
     }
@@ -351,14 +389,8 @@ export class ProjectsService {
       throw new NotFoundException('Estado de tarea inválido');
     }
 
-    if (user.roleName === 'COLABORADOR') {
-      const assignment = await this.taskProjectRepository.findOne({
-        where: { task: { id: taskId }, employee: { id: user.id } }
-      });
-      if (!assignment) {
-        throw new ForbiddenException('No puedes actualizar una tarea no asignada');
-      }
-    }
+    const hasAssignment = await this.ensureAssignmentForUpdate(taskId, user);
+    await this.ensureValidStateTransition(task, state, user, hasAssignment);
 
     task.state = state;
     if (dto.startDate) {
@@ -387,6 +419,57 @@ export class ProjectsService {
     });
   }
 
+  private async ensureAssignmentForUpdate(taskId: string, user: AuthenticatedUser) {
+    if (user.roleName !== 'COLABORADOR') {
+      return false;
+    }
+
+    const assignment = await this.taskProjectRepository.findOne({
+      where: { task: { id: taskId }, employee: { id: user.id } }
+    });
+
+    if (!assignment) {
+      throw new ForbiddenException('No puedes actualizar una tarea que no te fue asignada.');
+    }
+
+    return true;
+  }
+
+  private ensureValidStateTransition(
+    task: Task,
+    targetState: TaskState,
+    user: AuthenticatedUser,
+    hasAssignment: boolean
+  ) {
+    const currentStateName = normalizeStateName(task.state.description);
+    const nextStateName = normalizeStateName(targetState.description);
+
+    if (!currentStateName || !nextStateName) {
+      throw new ForbiddenException('Los estados de la tarea no están configurados correctamente.');
+    }
+
+    if (currentStateName === nextStateName) {
+      return;
+    }
+
+    const transitions = TASK_STATE_TRANSITIONS[currentStateName];
+    const rule = transitions?.[nextStateName];
+
+    if (!rule) {
+      throw new ForbiddenException(
+        `No es posible cambiar una tarea de "${task.state.description}" a "${targetState.description}".`
+      );
+    }
+
+    if (!rule.allowedRoles.includes(user.roleName)) {
+      throw new ForbiddenException('Tu rol no puede realizar esta transición de estado.');
+    }
+
+    if (rule.requiresAssignment && !hasAssignment) {
+      throw new ForbiddenException('Debes estar asignado a la tarea para realizar esta transición.');
+    }
+  }
+
   async getProjectTasks(projectId: string, user: AuthenticatedUser) {
     await this.ensureProjectAccess(projectId, user);
 
@@ -402,5 +485,8 @@ export class ProjectsService {
 
   async getTaskStates() {
     return this.taskStatesRepository.find({ order: { description: 'ASC' } });
+  }
+  async getResources() {
+    return this.resourcesRepository.find({ order: { description: 'ASC' } });
   }
 }
